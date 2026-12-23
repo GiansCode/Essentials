@@ -10,6 +10,7 @@ import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -22,6 +23,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -270,6 +272,24 @@ public class EssentialsEntityListener implements Listener {
             if (user.isVanished()) {
                 event.setCancelled(true);
             }
+        }
+    }
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPhantomSpawn(final EntitySpawnEvent event) {
+        // Phantom and the insomnia statistic were added in 1.13. Do not resolve those types on older servers.
+        if (!VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Phantom)) {
+            return;
+        }
+        final LivingEntity target = ((Phantom) event.getEntity()).getTarget();
+        if (!(target instanceof Player)) {
+            return;
+        }
+        final User user = ess.getUser((Player) target);
+        if (user != null && user.isVanished()) {
+            event.setCancelled(true);
         }
     }
 }

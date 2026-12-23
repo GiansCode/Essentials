@@ -40,6 +40,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.FormattedCommandAlias;
@@ -155,6 +156,9 @@ public class EssentialsPlayerListener implements Listener {
 
     public void registerEvents() {
         ess.getServer().getPluginManager().registerEvents(this, ess);
+        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)) {
+            ess.getServer().getPluginManager().registerEvents(new VanishListener(), ess);
+        }
 
         if (isArrowPickupEvent()) {
             ess.getServer().getPluginManager().registerEvents(new ArrowPickupListener(), ess);
@@ -1447,5 +1451,23 @@ public class EssentialsPlayerListener implements Listener {
         private boolean isEssentialsPlugin(final Plugin plugin) {
             return plugin == ess || plugin.getClass().getName().startsWith("com.earth2me.essentials") || plugin.getClass().getName().startsWith("net.essentialsx");
         }
+    }
+    private class VanishListener implements Listener {
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void vanishEvent(final VanishStatusChangeEvent event) {
+            final User user = ess.getUser(event.getAffected().getUUID());
+            if (user == null) {
+                return;
+            }
+            ess.runOnEntity(user.getBase(), () -> {
+                if (event.getValue()) {
+                    user.setLastSleptBeforeVanish(user.getBase().getStatistic(Statistic.TIME_SINCE_REST));
+                    return;
+                }
+                user.getBase().setStatistic(Statistic.TIME_SINCE_REST, user.getLastSleptBeforeVanish());
+            });
+        }
+
     }
 }
