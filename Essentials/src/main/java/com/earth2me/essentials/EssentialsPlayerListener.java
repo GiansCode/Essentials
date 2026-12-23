@@ -917,7 +917,10 @@ public class EssentialsPlayerListener implements Listener {
             }
 
             if (!cooldownFound) {
-                final CommandFilter cooldownFilter = ess.getCommandFilters().getCommandCooldown(user, fullCommand, CommandFilter.Type.REGEX);
+                final String exactLabel = event.getMessage().split(" ")[0].replace("/", "");
+                // Unknown or wrongly cased labels must not start a cooldown or charge a cost.
+                final boolean commandKnown = ess.provider(KnownCommandsProvider.class).getKnownCommands().containsKey(exactLabel);
+                final CommandFilter cooldownFilter = commandKnown ? ess.getCommandFilters().getCommandCooldown(user, fullCommand, CommandFilter.Type.REGEX) : null;
                 if (cooldownFilter != null) {
                     if (ess.getSettings().isDebug()) {
                         ess.getLogger().info("Applying " + cooldownFilter.getCooldown() + "ms cooldown on /" + fullCommand + " for " + user.getName() + ".");
@@ -931,7 +934,7 @@ public class EssentialsPlayerListener implements Listener {
                     }
                 }
 
-                final CommandFilter costFilter = ess.getCommandFilters().getCommandCost(user, fullCommand, CommandFilter.Type.REGEX);
+                final CommandFilter costFilter = commandKnown ? ess.getCommandFilters().getCommandCost(user, fullCommand, CommandFilter.Type.REGEX) : null;
                 if (costFilter != null) {
                     if (ess.getSettings().isDebug()) {
                         ess.getLogger().info("Applying a cost of " + costFilter.getCost() + " on /" + fullCommand + " for " + user.getName() + ".");
