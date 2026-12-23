@@ -49,7 +49,9 @@ public class Commandtpaall extends EssentialsCommand {
                         final TPARequestEvent tpaEvent = new TPARequestEvent(sender, player, true);
                         ess.getServer().getPluginManager().callEvent(tpaEvent);
                         if (tpaEvent.isCancelled()) {
-                            sender.sendTl("teleportRequestCancelled", player.getDisplayName());
+                            if (!tpaEvent.isSilent()) {
+                                sender.sendTl("teleportRequestCancelled", player.getDisplayName());
+                            }
                             return;
                         }
                         player.requestTeleport(target, true);

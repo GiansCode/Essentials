@@ -14,6 +14,10 @@ import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class Commandme extends EssentialsCommand {
     public Commandme() {
@@ -50,29 +54,57 @@ public class Commandme extends EssentialsCommand {
         final World world = user.getWorld();
         final Location loc = user.getLocation();
 
-        if (ess.getOnlinePlayers().size() < 2) {
-            user.sendTl("localNoOne");
-        }
+        user.sendTl("action", user.getDisplayName(), actionMessage);
+
+        final AtomicBoolean heardByVisiblePlayer = new AtomicBoolean();
+        final AtomicInteger pending = new AtomicInteger();
+        final Set<Player> recipients = ConcurrentHashMap.newKeySet();
+        recipients.add(user.getBase());
 
         for (final Player player : Bukkit.getOnlinePlayers()) {
             if (player.equals(user.getBase())) {
-                user.sendTl("action", user.getDisplayName(), actionMessage);
                 continue;
             }
+            pending.incrementAndGet();
             ess.runOnEntity(player, () -> {
-                final User onlineUser = ess.getUser(player);
-                final Location playerLoc = onlineUser.getLocation();
-                final boolean differentWorld = playerLoc.getWorld() != world;
-                final boolean ignored = onlineUser.isIgnoredPlayer(user);
-                final boolean outOfRange = !differentWorld && playerLoc.distanceSquared(loc) > squaredRadius;
-                if (differentWorld || ignored || outOfRange) {
-                    if (onlineUser.isAuthorized("essentials.chat.spy")) {
-                        onlineUser.sendTl("action", user.getDisplayName(), actionMessage);
+                try {
+                    final User onlineUser = ess.getUser(player);
+                    final Location playerLoc = onlineUser.getLocation();
+                    final boolean differentWorld = playerLoc.getWorld() != world;
+                    final boolean ignored = onlineUser.isIgnoredPlayer(user);
+                    final boolean outOfRange = !differentWorld && playerLoc.distanceSquared(loc) > squaredRadius;
+                    if (differentWorld || ignored || outOfRange) {
+                        if (onlineUser.isAuthorized("essentials.chat.spy")) {
+                            onlineUser.sendTl("action", user.getDisplayName(), actionMessage);
+                            recipients.add(player);
+                        }
+                        return;
                     }
-                    return;
+                    onlineUser.sendTl("action", user.getDisplayName(), actionMessage);
+                    recipients.add(player);
+                    if (!onlineUser.isHiddenFrom(user.getBase())) {
+                        heardByVisiblePlayer.set(true);
+                    }
+                } finally {
+                    if (pending.decrementAndGet() == 0) {
+                        ess.runOnEntity(user.getBase(), () -> {
+                            if (!heardByVisiblePlayer.get()) {
+                                user.sendTl("localNoOne");
+                            }
+                            if (UserActionEvent.getHandlerList().getRegisteredListeners().length > 0) {
+                                ess.getServer().getPluginManager().callEvent(new UserActionEvent(user, actionMessage, Collections.unmodifiableCollection(recipients)));
+                            }
+                        });
+                    }
                 }
-                onlineUser.sendTl("action", user.getDisplayName(), actionMessage);
             });
+        }
+
+        if (pending.get() == 0) {
+            user.sendTl("localNoOne");
+            if (UserActionEvent.getHandlerList().getRegisteredListeners().length > 0) {
+                ess.getServer().getPluginManager().callEvent(new UserActionEvent(user, actionMessage, Collections.unmodifiableCollection(recipients)));
+            }
         }
     }
 

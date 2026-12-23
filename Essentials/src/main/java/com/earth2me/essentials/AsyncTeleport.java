@@ -110,21 +110,31 @@ public class AsyncTeleport implements IAsyncTeleport {
 
     @Override
     public void now(final Location loc, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
+        now((IUser) null, loc, cooldown, cause, future);
+    }
+
+    @Override
+    public void now(final IUser teleporter, final Location loc, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
         if (cooldown && cooldown(false, future)) {
             return;
         }
         final ITarget target = new LocationTarget(loc);
-        nowAsync(teleportOwner, target, cause, future);
+        nowAsync(teleporter, teleportOwner, target, cause, future);
     }
 
     @Override
     public void now(final Player entity, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
+        now((IUser) null, entity, cooldown, cause, future);
+    }
+
+    @Override
+    public void now(final IUser teleporter, final Player entity, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
         if (cooldown && cooldown(false, future)) {
             future.complete(false);
             return;
         }
         final ITarget target = new PlayerTarget(entity);
-        nowAsync(teleportOwner, target, cause, future);
+        nowAsync(teleporter, teleportOwner, target, cause, future);
         future.thenAccept(success -> {
             if (success) {
                 teleportOwner.sendTl("teleporting", target.getLocation().getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ());
@@ -140,9 +150,16 @@ public class AsyncTeleport implements IAsyncTeleport {
     }
 
     protected void nowAsync(final IUser teleportee, final ITarget target, final TeleportCause cause, final CompletableFuture<Boolean> future) {
+        nowAsync(null, teleportee, target, cause, future);
+    }
+
+    /**
+     * @param teleporter the user who initiated the teleport, or null to report the teleportee
+     */
+    protected void nowAsync(final IUser teleporter, final IUser teleportee, final ITarget target, final TeleportCause cause, final CompletableFuture<Boolean> future) {
         cancel(false);
 
-        final PreTeleportEvent event = new PreTeleportEvent(teleportee, cause, target);
+        final PreTeleportEvent event = new PreTeleportEvent(teleporter != null ? teleporter : teleportee, teleportee, cause, target);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             future.complete(false);
@@ -175,14 +192,15 @@ public class AsyncTeleport implements IAsyncTeleport {
         PaperLib.getChunkAtAsync(targetLoc.getWorld(), targetLoc.getBlockX() >> 4, targetLoc.getBlockZ() >> 4, true, true).thenAccept(chunk -> {
             ess.scheduleLocationDelayedTask(targetLoc, () -> {
                 Location loc = targetLoc;
+                final CompletableFuture<Boolean> result;
                 if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())) {
                     if (ess.getSettings().isTeleportSafetyEnabled()) {
                         if (ess.getSettings().isForceDisableTeleportSafety()) {
-                            PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
+                            result = PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
                         } else {
                             try {
                                 //There's a chance the safer location is outside the loaded chunk so still teleport async here.
-                                PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
+                                result = PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
                             } catch (final Exception e) {
                                 future.completeExceptionally(e);
                                 return;
@@ -193,17 +211,20 @@ public class AsyncTeleport implements IAsyncTeleport {
                         return;
                     }
                 } else {
-                    if (ess.getSettings().isForceDisableTeleportSafety()) {
-                        PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
-                    } else {
-                        if (ess.getSettings().isTeleportToCenterLocation()) {
-                            loc = LocationUtil.getRoundedDestination(loc);
-                        }
-                        //There's a *small* chance the rounded destination produces a location outside the loaded chunk so still teleport async here.
-                        PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
+                    if (ess.getSettings().isTeleportToCenterLocation() && !ess.getSettings().isForceDisableTeleportSafety()) {
+                        loc = LocationUtil.getRoundedDestination(loc);
                     }
+                    //There's a *small* chance the rounded destination produces a location outside the loaded chunk so still teleport async here.
+                    result = PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
                 }
-                future.complete(true);
+                // false if another plugin cancelled the teleport
+                result.whenComplete((success, th) -> {
+                    if (th != null) {
+                        future.completeExceptionally(th);
+                    } else {
+                        future.complete(success);
+                    }
+                });
             });
         }).exceptionally(th -> {
             future.completeExceptionally(th);
@@ -224,13 +245,13 @@ public class AsyncTeleport implements IAsyncTeleport {
 
     @Override
     public void teleportPlayer(final IUser otherUser, final Location loc, final Trade chargeFor, final TeleportCause cause, final CompletableFuture<Boolean> future) {
-        teleport(otherUser, new LocationTarget(loc), chargeFor, cause, future);
+        teleportOther(teleportOwner, otherUser, new LocationTarget(loc), chargeFor, cause, future);
     }
 
     @Override
     public void teleportPlayer(final IUser otherUser, final Player entity, final Trade chargeFor, final TeleportCause cause, final CompletableFuture<Boolean> future) {
         final ITarget target = new PlayerTarget(entity);
-        teleport(otherUser, target, chargeFor, cause, future);
+        teleportOther(teleportOwner, otherUser, target, chargeFor, cause, future);
         future.thenAccept(success -> {
             if (success) {
                 otherUser.sendTl("teleporting", target.getLocation().getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ());
@@ -251,16 +272,12 @@ public class AsyncTeleport implements IAsyncTeleport {
         delay = event.getDelay();
 
         Trade cashCharge = chargeFor;
-        String cooldownCommand = null;
 
         if (chargeFor != null) {
             chargeFor.isAffordableFor(teleportOwner, future);
             if (future.isCompletedExceptionally()) {
                 return;
             }
-
-            // When cashCharge is being reassigned below, ensure the charge knows the command we should apply cooldown on
-            cooldownCommand = chargeFor.getCommand();
 
             //This code is to make sure that commandcosts are checked in the initial world, and not in the resulting world.
             if (!chargeFor.getCommandCost(teleportOwner).equals(BigDecimal.ZERO)) {
@@ -278,20 +295,14 @@ public class AsyncTeleport implements IAsyncTeleport {
                 future.complete(false);
                 return;
             }
+            chargeOnSuccess(cashCharge, teleportOwner, future);
             nowAsync(teleportee, target, cause, future);
-            if (cashCharge != null) {
-                cashCharge.charge(teleportOwner, cooldownCommand, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
             return;
         }
 
         cancel(false);
         warnUser(teleportee, delay);
-        initTimer((long) (delay * 1000.0), teleportee, target, cashCharge, cause, false, future);
+        initTimer((long) (delay * 1000.0), teleportOwner, teleportee, target, cashCharge, cause, false, future);
     }
 
     private void teleportOther(final IUser teleporter, final IUser teleportee, final ITarget target, final Trade chargeFor, final TeleportCause cause, final CompletableFuture<Boolean> future) {
@@ -300,21 +311,18 @@ public class AsyncTeleport implements IAsyncTeleport {
         final TeleportWarmupEvent event = new TeleportWarmupEvent(teleporter, teleportee, cause, target, delay);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
         delay = event.getDelay();
 
         Trade cashCharge = chargeFor;
-        String cooldownCommand = null;
 
         if (teleporter != null && chargeFor != null) {
             chargeFor.isAffordableFor(teleporter, future);
             if (future.isCompletedExceptionally()) {
                 return;
             }
-
-            // When cashCharge is being reassigned below, ensure the charge knows the command we should apply cooldown on
-            cooldownCommand = chargeFor.getCommand();
 
             //This code is to make sure that commandcosts are checked in the initial world, and not in the resulting world.
             if (!chargeFor.getCommandCost(teleporter).equals(BigDecimal.ZERO)) {
@@ -324,6 +332,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         }
 
         if (cooldown(true, future)) {
+            future.complete(false);
             return;
         }
         if (delay <= 0 || teleporter == null
@@ -331,23 +340,18 @@ public class AsyncTeleport implements IAsyncTeleport {
             || teleportOwner.isAuthorized("essentials.teleport.timer.bypass")
             || teleportee.isAuthorized("essentials.teleport.timer.bypass")) {
             if (cooldown(false, future)) {
+                future.complete(false);
                 return;
             }
 
-            nowAsync(teleportee, target, cause, future);
-            if (teleporter != null && cashCharge != null) {
-                cashCharge.charge(teleporter, cooldownCommand, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
+            chargeOnSuccess(cashCharge, teleporter, future);
+            nowAsync(teleporter, teleportee, target, cause, future);
             return;
         }
 
         cancel(false);
         warnUser(teleportee, delay);
-        initTimer((long) (delay * 1000.0), teleportee, target, cashCharge, cause, false, future);
+        initTimer((long) (delay * 1000.0), teleporter, teleportee, target, cashCharge, cause, false, future);
     }
 
     @Override
@@ -357,6 +361,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final TeleportWarmupEvent event = new TeleportWarmupEvent(teleportOwner, cause, null, delay);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
         delay = event.getDelay();
@@ -374,17 +379,14 @@ public class AsyncTeleport implements IAsyncTeleport {
             if (cooldown(false, future)) {
                 return;
             }
+            chargeOnSuccess(chargeFor, teleportOwner, future);
             respawnNow(teleportOwner, cause, future);
-            if (chargeFor != null) {
-                chargeFor.charge(teleportOwner, future);
-            }
-            future.complete(true);
             return;
         }
 
         cancel(false);
         warnUser(teleportOwner, delay);
-        initTimer((long) (delay * 1000.0), teleportOwner, null, chargeFor, cause, true, future);
+        initTimer((long) (delay * 1000.0), teleportOwner, teleportOwner, null, chargeFor, cause, true, future);
     }
 
     void respawnNow(final IUser teleportee, final TeleportCause cause, final CompletableFuture<Boolean> future) {
@@ -411,6 +413,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final UserWarpEvent event = new UserWarpEvent(otherUser, warp, chargeFor);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
 
@@ -431,7 +434,7 @@ public class AsyncTeleport implements IAsyncTeleport {
                 }
             }
         });
-        teleport(otherUser, new LocationTarget(loc), chargeFor, cause, future);
+        teleportOther(teleportOwner, otherUser, new LocationTarget(loc), chargeFor, cause, future);
     }
 
     @Override
@@ -468,8 +471,27 @@ public class AsyncTeleport implements IAsyncTeleport {
         }
     }
 
-    private void initTimer(final long delay, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn, CompletableFuture<Boolean> future) {
-        final Runnable start = () -> timedTeleport = new AsyncTimedTeleport(teleportOwner, ess, this, delay, future, teleportUser, target, chargeFor, cause, respawn);
+    /**
+     * Charges {@code payer} once {@code future} completes successfully, so failed or cancelled teleports are free.
+     */
+    void chargeOnSuccess(final Trade charge, final IUser payer, final CompletableFuture<Boolean> future) {
+        if (charge == null || payer == null) {
+            return;
+        }
+        future.thenAccept(success -> {
+            if (!success) {
+                return;
+            }
+            try {
+                charge.charge(payer);
+            } catch (final ChargeException e) {
+                ess.showError(payer.getSource(), e, "\\ teleport");
+            }
+        });
+    }
+
+    private void initTimer(final long delay, final IUser teleporter, final IUser teleportUser, final ITarget target, final Trade chargeFor, final TeleportCause cause, final boolean respawn, CompletableFuture<Boolean> future) {
+        final Runnable start = () -> timedTeleport = new AsyncTimedTeleport(teleportOwner, ess, this, delay, future, teleporter, teleportUser, target, chargeFor, cause, respawn);
         final org.bukkit.entity.Player base = teleportUser.getBase();
         if (base != null && !ess.isEntityThread(base)) {
             ess.scheduleEntityDelayedTask(base, start);

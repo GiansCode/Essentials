@@ -30,6 +30,7 @@ public class Commandtpall extends EssentialsCommand {
 
     private void teleportAllPlayers(final Server server, final CommandSource sender, final User target, final String label) {
         sender.sendTl("teleportAll");
+        final User teleporter = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null;
         ess.runOnEntity(target.getBase(), () -> {
             final Location loc = target.getLocation().clone();
             final String targetWorld = target.getWorld().getName();
@@ -43,7 +44,7 @@ public class Commandtpall extends EssentialsCommand {
                     if (checkWorldPerms && !allowedWorld && !player.getWorld().getName().equals(targetWorld)) {
                         return;
                     }
-                    player.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, getNewExceptionFuture(sender, label));
+                    player.getAsyncTeleport().now(teleporter, loc, false, TeleportCause.COMMAND, getNewExceptionFuture(sender, label));
                 });
             }
         });

@@ -272,7 +272,7 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
                 getLogger().severe(getAdventureFacet().miniToLegacy(tlLiteral("serverSnapshot")));
             }
 
-            if (PaperLib.isPaper()) {
+            if (PaperLib.isPaper() && !PaperLib.isVersion(13) && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_13_0_R01)) {
                 PaperLib.setCustomEnvironment(new ModernPaperEnvironment());
             }
 

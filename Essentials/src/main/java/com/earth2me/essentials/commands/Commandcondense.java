@@ -111,9 +111,10 @@ public class Commandcondense extends EssentialsCommand {
                         remainingItem.setAmount(remainingItem.getAmount() * crafts);
                         new Trade(remainingItem, ess).pay(user, OverflowType.DROP);
                     }
-                } else {
+                } else if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_15_2_R01)) {
+                    // Material#getCraftingRemainingItem was added in 1.15.2
                     final Material remainingItemType = input.getType().getCraftingRemainingItem();
-                    if (remainingItemType == Material.GLASS_BOTTLE) {
+                    if (remainingItemType != null) {
                         new Trade(new ItemStack(remainingItemType, input.getAmount()), ess).pay(user, OverflowType.DROP);
                     }
                 }
