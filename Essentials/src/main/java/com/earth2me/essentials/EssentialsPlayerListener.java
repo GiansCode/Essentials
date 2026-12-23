@@ -81,6 +81,7 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -805,6 +806,7 @@ public class EssentialsPlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(final PlayerCommandPreprocessEvent event) {
+        ess.getUser(event.getPlayer()).setRandomTeleportCooldown(null);
         final String commandLabel = event.getMessage().split(" ")[0].replace("/", "");
         final String cmd = commandLabel.toLowerCase(Locale.ENGLISH);
         final int argStartIndex = event.getMessage().indexOf(" ");
@@ -914,6 +916,12 @@ public class EssentialsPlayerListener implements Listener {
                         ess.getLogger().info("Applying " + cooldownFilter.getCooldown() + "ms cooldown on /" + fullCommand + " for " + user.getName() + ".");
                     }
                     cooldownFilter.applyCooldownTo(user);
+                    if (pluginCommand != null && pluginCommand.getName().equals("tpr")) {
+                        final Date expiry = user.getCommandCooldownExpiry(fullCommand);
+                        if (expiry != null) {
+                            user.setRandomTeleportCooldown(new AbstractMap.SimpleImmutableEntry<>(cooldownFilter.getPattern(), expiry.getTime()));
+                        }
+                    }
                 }
 
                 final CommandFilter costFilter = ess.getCommandFilters().getCommandCost(user, fullCommand, CommandFilter.Type.REGEX);

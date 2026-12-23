@@ -103,6 +103,9 @@ public class AsyncTimedTeleport implements Runnable {
         class DelayedTeleportTask implements Runnable {
             @Override
             public void run() {
+                if (timer_task == null) {
+                    return;
+                }
 
                 timer_health = teleportUser.getBase().getHealth(); // in case user healed, then later gets injured
                 final long now = System.currentTimeMillis();
@@ -134,6 +137,7 @@ public class AsyncTimedTeleport implements Runnable {
 
                     } catch (final Exception ex) {
                         ess.showError(payer.getSource(), ex, "\\ teleport");
+                        parentFuture.complete(false);
                     }
                 }
             }
