@@ -890,7 +890,6 @@ public class EssentialsPlayerListener implements Listener {
         }
 
         if (isCommandRegistered(commandLabel)
-            && ess.getSettings().isCommandCooldownsEnabled()
             && !user.isAuthorized("essentials.commandcooldowns.bypass")
             && (pluginCommand == null || !user.isAuthorized("essentials.commandcooldowns.bypass." + pluginCommand.getName()))) {
             final int argStartIndex = effectiveCommand.indexOf(" ");
@@ -1455,6 +1454,7 @@ public class EssentialsPlayerListener implements Listener {
             return plugin == ess || plugin.getClass().getName().startsWith("com.earth2me.essentials") || plugin.getClass().getName().startsWith("net.essentialsx");
         }
     }
+
     private class VanishListener implements Listener {
 
         @EventHandler(priority = EventPriority.LOWEST)

@@ -2,6 +2,7 @@ package com.earth2me.essentials.spawn;
 
 import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.commands.EssentialsCommand;
+import net.ess3.api.TranslatableException;
 import org.bukkit.Server;
 
 public class Commandspawnprotect extends EssentialsCommand {
@@ -12,25 +13,25 @@ public class Commandspawnprotect extends EssentialsCommand {
     @Override
     public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length == 0) {
-            sender.sendMessage(sender.tl("spawnprotectValue", server.getSpawnRadius()));
+            sender.sendTl("spawnprotectValue", server.getSpawnRadius());
             return;
         }
 
-        try {
-            assert sender.getPlayer() != null;
-            if (!sender.getPlayer().hasPermission("essentials.spawnprotect.set")) {
-                throw new Exception(sender.tl("spawnprotectNoSetPermission"));
-            }
-
-            final int spawnProtection = Integer.parseInt(args[0]);
-            if (spawnProtection < 0) {
-                throw new Exception(sender.tl("spawnprotectBelowZero"));
-            }
-
-            server.setSpawnRadius(spawnProtection);
-            sender.sendMessage(sender.tl("spawnprotectSuccess", spawnProtection));
-        } catch (NumberFormatException e) {
-            throw new Exception(sender.tl("spawnprotectInvalid"));
+        if (!sender.isAuthorized("essentials.spawnprotect.set")) {
+            throw new TranslatableException("spawnprotectNoSetPermission");
         }
+
+        final int spawnProtection;
+        try {
+            spawnProtection = Integer.parseInt(args[0]);
+        } catch (final NumberFormatException e) {
+            throw new TranslatableException("spawnprotectInvalid");
+        }
+        if (spawnProtection < 0) {
+            throw new TranslatableException("spawnprotectBelowZero");
+        }
+
+        server.setSpawnRadius(spawnProtection);
+        sender.sendTl("spawnprotectSuccess", spawnProtection);
     }
 }

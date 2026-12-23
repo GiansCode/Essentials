@@ -62,16 +62,26 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
 
     @Override
     public boolean isCached(final UUID uuid) {
+        return getCachedUser(uuid) != null;
+    }
+
+    /**
+     * Returns a user already held in memory without loading userdata from disk.
+     *
+     * @param uuid the UUID of the user to get.
+     * @return the cached User, or null if the user is not loaded.
+     */
+    public User getCachedUser(final UUID uuid) {
         if (uuid == null) {
-            return false;
+            return null;
         }
         try {
-            return userCache.getIfPresent(uuid) != null;
+            return userCache.getIfPresent(uuid);
         } catch (Exception e) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.WARNING, "Exception while checking if user is cached for " + uuid, e);
             }
-            return false;
+            return null;
         }
     }
 

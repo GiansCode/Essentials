@@ -64,15 +64,17 @@ public class Commandofflineplayers extends EssentialsCommand {
                     final List<OfflinePlayerEntry> players =
                             collectOfflinePlayers(ess.getUsers(), onlinePlayers);
 
-                    ess.scheduleSyncDelayedTask(() -> {
+                    deliver(sender, () -> {
                         try {
                             final CachedPlayers refreshed =
                                     new CachedPlayers(players, System.nanoTime());
 
                             if (!cache.publish(generation, refreshed)) {
-                                if (canReceiveResults(sender)) {
-                                    sender.sendTl("offlinePlayersChanged");
-                                }
+                                tell(sender, () -> {
+                                    if (canReceiveResults(sender)) {
+                                        sender.sendTl("offlinePlayersChanged");
+                                    }
+                                });
                                 return;
                             }
 
@@ -83,16 +85,28 @@ public class Commandofflineplayers extends EssentialsCommand {
                     });
                 } catch (final Exception exception) {
                     loading.set(false);
-                    ess.scheduleSyncDelayedTask(() -> {
+                    deliver(sender, () -> tell(sender, () -> {
                         if (canReceiveResults(sender)) {
                             showError(sender.getSender(), exception, commandLabel);
                         }
-                    });
+                    }));
                 }
             });
         } catch (final RuntimeException exception) {
             loading.set(false);
             throw exception;
+        }
+    }
+
+    private void deliver(final CommandSource sender, final Runnable task) {
+        ess.scheduleGlobalDelayedTask(task);
+    }
+
+    private void tell(final CommandSource sender, final Runnable task) {
+        if (sender.isPlayer()) {
+            ess.runOnEntity(sender.getPlayer(), task);
+        } else {
+            task.run();
         }
     }
 
@@ -103,10 +117,12 @@ public class Commandofflineplayers extends EssentialsCommand {
 
     private void showCachedPage(final Server server, final CommandSource sender,
                                 final List<OfflinePlayerEntry> players, final int page) {
-        if (canReceiveResults(sender)) {
-            showPage(sender, filterOnlinePlayers(
-                    players, getOnlinePlayerUUIDs(server)), page);
-        }
+        final List<OfflinePlayerEntry> visible = filterOnlinePlayers(players, getOnlinePlayerUUIDs(server));
+        tell(sender, () -> {
+            if (canReceiveResults(sender)) {
+                showPage(sender, visible, page);
+            }
+        });
     }
 
     static List<OfflinePlayerEntry> filterOnlinePlayers(

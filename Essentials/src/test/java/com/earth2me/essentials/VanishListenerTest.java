@@ -1,9 +1,7 @@
 package com.earth2me.essentials;
 
-import net.ess3.api.IUser;
 import net.ess3.api.events.VanishStatusChangeEvent;
 import org.bukkit.Statistic;
-import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -22,7 +20,6 @@ public class VanishListenerTest {
     private Essentials ess;
     private PlayerMock player;
     private User user;
-    private IUser vanishedUser;
 
     @BeforeEach
     public void setUp() {
@@ -43,7 +40,7 @@ public class VanishListenerTest {
     @Test
     public void shouldSaveTimeSinceRestWhenEnteringVanish() {
         player.setStatistic(Statistic.TIME_SINCE_REST, 1200);
-        VanishStatusChangeEvent event = new VanishStatusChangeEvent(user, user, true);
+        final VanishStatusChangeEvent event = new VanishStatusChangeEvent(user, user, true);
         assertEquals(user, event.getAffected());
         server.getPluginManager().callEvent(event);
         assertEquals(1200, user.getLastSleptBeforeVanish());

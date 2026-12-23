@@ -18,6 +18,7 @@ public class AntiSpam {
     private final FileConfiguration config;
     private final Map<UUID, String> lastMessage;
     private final Map<UUID, Long> cooldowns;
+    private final boolean folia;
 
     public AntiSpam(IEssentials ess) {
         this.ess = ess;
@@ -25,6 +26,16 @@ public class AntiSpam {
         config = ess.getConfig();
         lastMessage = new ConcurrentHashMap<>();
         cooldowns = new ConcurrentHashMap<>();
+        this.folia = detectFolia(ess);
+    }
+
+    private static boolean detectFolia(final IEssentials ess) {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
+            return ess.getServer() != null && ess.getServer().getClass().getName().contains("RegionizedServer");
+        } catch (final Throwable ignored) {
+            return false;
+        }
     }
 
     public void newMessage(AbstractChatEvent event) {
@@ -60,15 +71,8 @@ public class AntiSpam {
             }
             if (message.length() * 0.70 < count) {
                 //return the message to chat with lowercase replaced
-                player.sendMessage(ChatColor.RED + "Please do not spam capital letters in chat");
-                final String command = config.getString("caps-punish");
-
-                if (command != null && !command.trim().isEmpty()) {
-                    ess.getServer().dispatchCommand(
-                            ess.getServer().getConsoleSender(),
-                            command.replace("{player}", player.getName())
-                    );
-                }
+                tell(player, "Please do not spam capital letters in chat");
+                punish(player, punishment("chat.caps-punishment", "caps-punish"));
                 return message.toLowerCase(Locale.ROOT);
             }
         }
@@ -86,14 +90,8 @@ public class AntiSpam {
         final String previousMessage = lastMessage.get(uuid);
 
         if (previousMessage != null && isSimilar(previousMessage, normalizedMessage)) {
-            final String command = config.getString("duplication-punish");
-            if (command != null && !command.trim().isEmpty()) {
-                ess.getServer().dispatchCommand(
-                        ess.getServer().getConsoleSender(),
-                        command.replace("{player}", player.getName())
-                );
-            }
-            player.sendMessage(ChatColor.RED + "Please do not send the same message twice.");
+            punish(player, punishment("chat.duplicate-punish", "duplication-punish"));
+            tell(player, "Please do not send the same message twice.");
             return true;
         }
         return false;
@@ -111,14 +109,38 @@ public class AntiSpam {
         final long remaining = cooldownTime - (currentTime - lastMessageTime);
 
         if (remaining > 0) {
-            player.sendMessage(ChatColor.RED + "Please wait "
-                    + (remaining / 1000 + 1)
-                    + " seconds before sending another message.");
+            tell(player, "Please wait " + (remaining / 1000 + 1) + " seconds before sending another message.");
             return true;
         }
 
         cooldowns.put(uuid, currentTime);
         return false;
+    }
+
+    private void tell(final Player player, final String message) {
+        if (!folia || ess.isEntityThread(player)) {
+            player.sendMessage(ChatColor.RED + message);
+            return;
+        }
+        ess.scheduleEntityDelayedTask(player, () -> player.sendMessage(ChatColor.RED + message));
+    }
+
+    private String punishment(final String configKey, final String legacyKey) {
+        final String command = config.getString(configKey);
+        return command != null ? command : config.getString(legacyKey);
+    }
+
+    private void punish(final Player player, final String command) {
+        if (command == null || command.trim().isEmpty()) {
+            return;
+        }
+        final String parsed = command.replace("{player}", player.getName());
+        final Runnable dispatch = () -> ess.getServer().dispatchCommand(ess.getServer().getConsoleSender(), parsed);
+        if (!folia || ess.isGlobalThread()) {
+            dispatch.run();
+            return;
+        }
+        ess.scheduleGlobalDelayedTask(dispatch);
     }
 
     public static AntiSpam getAntiSpam(){

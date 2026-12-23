@@ -110,7 +110,7 @@ public abstract class AbstractVaultHandler extends SuperpermsHandler {
     }
 
     boolean canLoad() {
-        if (Bukkit.getPluginManager().getPlugin("Vault") == null) return false;
+        if (Bukkit.getPluginManager().getPlugin("Vault") == null && Bukkit.getPluginManager().getPlugin("VaultUnlocked") == null) return false;
         try {
             return setupProviders();
         } catch (final Throwable t) {

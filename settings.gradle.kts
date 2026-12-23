@@ -15,6 +15,9 @@ dependencyResolutionManagement {
         maven("https://repo.codemc.org/repository/maven-public") {
             content { includeGroup("org.bstats") }
         }
+        maven("https://repo.codemc.io/repository/creatorfromhell/") {
+            content { includeGroup("net.milkbowl.vault") }
+        }
         maven("https://repo.helpch.at/releases/") {
             content { includeGroup("me.clip") }
         }

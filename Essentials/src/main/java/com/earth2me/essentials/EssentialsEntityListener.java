@@ -274,6 +274,7 @@ public class EssentialsEntityListener implements Listener {
             }
         }
     }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPhantomSpawn(final EntitySpawnEvent event) {
         // Phantom and the insomnia statistic were added in 1.13. Do not resolve those types on older servers.

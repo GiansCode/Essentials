@@ -61,10 +61,12 @@ public class Commandme extends EssentialsCommand {
         final Set<Player> recipients = ConcurrentHashMap.newKeySet();
         recipients.add(user.getBase());
 
+        boolean queuedOtherPlayer = false;
         for (final Player player : Bukkit.getOnlinePlayers()) {
             if (player.equals(user.getBase())) {
                 continue;
             }
+            queuedOtherPlayer = true;
             pending.incrementAndGet();
             ess.runOnEntity(player, () -> {
                 try {
@@ -100,7 +102,7 @@ public class Commandme extends EssentialsCommand {
             });
         }
 
-        if (pending.get() == 0) {
+        if (!queuedOtherPlayer) {
             user.sendTl("localNoOne");
             if (UserActionEvent.getHandlerList().getRegisteredListeners().length > 0) {
                 ess.getServer().getPluginManager().callEvent(new UserActionEvent(user, actionMessage, Collections.unmodifiableCollection(recipients)));

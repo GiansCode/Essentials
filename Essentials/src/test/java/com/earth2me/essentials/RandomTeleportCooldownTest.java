@@ -40,7 +40,7 @@ public class RandomTeleportCooldownTest {
         Essentials.TESTING = true;
         ess = MockBukkit.load(Essentials.class);
         final Path filters = ess.getDataFolder().toPath().resolve("command-filters.yml");
-        Files.write(filters, ("filters:\n  tpr:\n    pattern: '^tpr$'\n    cooldown: 300\n").getBytes(StandardCharsets.UTF_8));
+        Files.write(filters, "filters:\n  tpr:\n    pattern: '^tpr$'\n    cooldown: 300\n".getBytes(StandardCharsets.UTF_8));
         ess.getCommandFilters().reloadConfig();
 
         player = server.addPlayer("testPlayer1");

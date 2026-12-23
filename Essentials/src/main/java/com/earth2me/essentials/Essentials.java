@@ -32,6 +32,7 @@ import com.earth2me.essentials.commands.QuietAbortException;
 import com.earth2me.essentials.config.EssentialsConfiguration;
 import com.earth2me.essentials.economy.EconomyLayers;
 import com.earth2me.essentials.economy.vault.VaultEconomyProvider;
+import com.earth2me.essentials.economy.vault.VaultUnlockedEconomyProvider;
 import com.earth2me.essentials.items.AbstractItemDb;
 import com.earth2me.essentials.items.CustomItemResolver;
 import com.earth2me.essentials.items.FlatItemDb;
@@ -217,6 +218,13 @@ public class Essentials extends JavaPlugin implements net.ess3.api.IEssentials {
             getServer().getServicesManager().register(net.milkbowl.vault.economy.Economy.class, new VaultEconomyProvider(this), this, ServicePriority.Normal);
         } catch (final ClassNotFoundException ignored) {
             // Probably safer than fetching for the plugin as bukkit may not have marked it as enabled at this point in time
+        }
+        try {
+            // VaultUnlocked keeps the legacy service and adds a BigDecimal economy under vault2.
+            Class.forName("net.milkbowl.vault2.economy.Economy");
+            getServer().getServicesManager().register(net.milkbowl.vault2.economy.Economy.class, new VaultUnlockedEconomyProvider(this), this, ServicePriority.Normal);
+        } catch (final ClassNotFoundException ignored) {
+            // VaultUnlocked is optional. Classic Vault servers do not ship the vault2 API.
         }
     }
 

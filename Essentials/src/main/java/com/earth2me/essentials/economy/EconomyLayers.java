@@ -61,13 +61,17 @@ public final class EconomyLayers {
     }
 
     public static EconomyLayer onPluginEnable(final Plugin plugin) {
-        if (!registeredLayers.containsKey(plugin.getName())) {
+        if (!registeredLayers.containsKey(layerKey(plugin))) {
             return null;
         }
 
-        final EconomyLayer layer = registeredLayers.get(plugin.getName());
+        final String layerKey = layerKey(plugin);
+        final EconomyLayer layer = registeredLayers.get(layerKey);
+        if (layer == null) {
+            return null;
+        }
         layer.enable(plugin);
-        availableLayers.add(plugin.getName());
+        availableLayers.add(layerKey);
         if (selectedLayer != null) {
             return null;
         }
@@ -78,14 +82,15 @@ public final class EconomyLayers {
     }
 
     public static boolean onPluginDisable(final Plugin plugin) {
-        if (!availableLayers.contains(plugin.getName())) {
+        final String layerKey = layerKey(plugin);
+        if (!availableLayers.contains(layerKey)) {
             return false;
         }
 
-        registeredLayers.get(plugin.getName()).disable();
-        availableLayers.remove(plugin.getName());
+        registeredLayers.get(layerKey).disable();
+        availableLayers.remove(layerKey);
 
-        if (selectedLayer.getPluginName().equals(plugin.getName())) {
+        if (selectedLayer.getPluginName().equals(layerKey)) {
             selectedLayer = availableLayers.isEmpty() ? null : registeredLayers.get(availableLayers.get(0));
             if (selectedLayer != null && serverStarted) {
                 selectedLayer.onServerLoad();
@@ -110,5 +115,10 @@ public final class EconomyLayers {
 
     public static void registerLayer(final EconomyLayer economyLayer) {
         registeredLayers.put(economyLayer.getPluginName(), economyLayer);
+    }
+
+    private static String layerKey(final Plugin plugin) {
+        // VaultUnlocked ships as plugin name Vault, and some builds use VaultUnlocked.
+        return "VaultUnlocked".equals(plugin.getName()) ? "Vault" : plugin.getName();
     }
 }

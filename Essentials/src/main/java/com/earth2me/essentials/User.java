@@ -1429,9 +1429,10 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         this.flightTick = flightTick;
     }
 
-    public void setLastSleptBeforeVanish(int lastSleptBeforeVanish) {
+    public void setLastSleptBeforeVanish(final int lastSleptBeforeVanish) {
         this.lastSleptBeforeVanish = lastSleptBeforeVanish;
     }
+
     public int getLastSleptBeforeVanish() {
         return this.lastSleptBeforeVanish;
     }
